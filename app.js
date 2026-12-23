@@ -89,6 +89,7 @@ function visit(key) {
   save();
 }
 function go(p, params = {}) {
+  if(s.p === "receipt" && p !== "receipt") ccReceipt=null;
   s.y = scrollY;
   sync();
   stack.push({ ...s });
@@ -99,6 +100,7 @@ function go(p, params = {}) {
   if (p !== "search") M.focus({ preventScroll: true });
 }
 function back() {
+  if(s.p === "receipt") ccReceipt=null;
   if (stack.length && history.state?.gd) return history.back();
   s = stack.pop() || { p: "home" };
   render();
@@ -108,11 +110,17 @@ addEventListener("popstate", (ev) => {
   if (!ev.state?.gd) return;
   Z.close();
   D.close();
+  if(s.p==="receipt") ccReceipt=null;
   ({ s, stack } = ev.state);
   render();
   scrollTo(0, s.y || 0);
 });
 const heading = {
+  community: "共建中心",
+  contribute: "我要共建",
+  receipt: "提交凭证",
+  track: "进度查询",
+  progress: "提交详情",
   home: "首页",
   site: "建筑详情",
   find: "设施",
@@ -232,7 +240,7 @@ function home() {
         ),
       )
       .join("") +
-    "</div>"
+    "</div>" + communityEntry()
   );
 }
 function area(k, f) {
@@ -530,6 +538,7 @@ function me() {
           .join("") +
         "</div>",
     ) +
+    H("校园共建") + P(row("to:community","hand-heart","共建中心") + row("to:track","clipboard-list","查询提交进度")) +
     H("显示与辅助") +
     P(
       simple() +
@@ -549,7 +558,7 @@ function me() {
         row("to:privacy", "shield", "隐私说明") +
         row("to:about", "info", "关于共达"),
     ) +
-    "<footer>共达 GONGDA · V1.0.0</footer>"
+    "<footer>共达 GONGDA · V1.1 体验版</footer>"
   );
 }
 const topics = [
@@ -572,6 +581,11 @@ function form() {
   );
 }
 const views = {
+  community: communityView,
+  contribute: contributionView,
+  receipt: receiptView,
+  track: trackView,
+  progress: progressView,
   home,
   find: facilities,
   site,
@@ -630,13 +644,13 @@ const views = {
       : empty("inbox", "还没有反馈记录", "to:form", "填写反馈"),
   data: () =>
     P(
-      ["fav", "past", "recent", "notes"]
+      ["fav", "past", "recent", "notes", "contributions"]
         .map((x, i) =>
           row(
             "wipe:" + x,
             "trash-2",
-            "清空" + ["收藏", "浏览历史", "搜索记录", "反馈记录"][i],
-            db[x].length + " 条",
+            "清空" + ["收藏", "浏览历史", "搜索记录", "反馈记录", "共建体验记录"][i],
+            (db[x] || []).length + " 条",
           ),
         )
         .join(""),
@@ -649,7 +663,7 @@ const views = {
         "查看楼层|在楼层信息中选择左侧楼层。横线下方是本层补充信息。",
         "收藏与查找|点书签保存当前对象，在“我的”中按类型查看。",
         "辅助阅读|首页右上角可以调节字号、开启简洁模式或显示朗读按钮。",
-        "反馈|在详情下方选择信息纠错。记录只保存在当前设备。",
+        "共建|在首页或设施详情进入共建，提交后保存编号与查询凭证。本体验版仅在设备内模拟。",
       ]
         .map(
           (t) =>
@@ -665,13 +679,13 @@ const views = {
     P(
       "<article><strong>" +
         brand +
-        "</strong><p>校园无障碍通行信息服务平台 · V1.0.0</p><p>让出发前的每一次查询更容易。现收录重庆师范大学大学城校区 2 处建筑、7 个分栋的现场勘察资料。欢迎图为插画，楼栋及入口图来自项目组实拍。</p></article>" +
+        "</strong><p>校园无障碍通行信息服务平台 · V1.1 体验版</p><p>让出发前的每一次查询更容易。现收录重庆师范大学大学城校区 2 处建筑、7 个分栋的现场勘察资料。欢迎图为插画，楼栋及入口图来自项目组实拍。</p></article>" +
         row("to:usage", "info", "通行须知") +
         row("to:privacy", "shield", "隐私说明"),
     ),
   privacy: () =>
     P(
-      "<article>共达不申请定位或通讯录权限。收藏、历史、设置及反馈由此浏览器保存，不跨设备同步。反馈暂不外发。语音朗读使用设备提供的语音服务。</article>" +
+      "<article>共达不申请定位或通讯录权限。收藏、历史、设置及反馈由此浏览器保存，不跨设备同步。普通反馈暂不外发。共建体验记录与照片也仅在当前浏览器保存，请勿提交真实个人信息。语音朗读使用设备提供的语音服务。</article>" +
         row("to:data", "database", "管理本地数据"),
     ),
   usage: () =>
@@ -710,7 +724,7 @@ function render() {
     head +
     views[p]() +
     (p === "site"
-      ? B("report", "信息有误？反馈一下", "link foot") +
+      ? B("contributeHere", I("hand-heart") + "补充或纠正本栋信息", "community-secondary") +
         B("to:usage", "查看通行须知", "link foot")
       : "");
   $("nav").hidden = !root;
@@ -773,7 +787,7 @@ function detail(key) {
         )
       : B("related", "查看本栋信息" + I("chevron-right"), "link")) +
     "<hr>" +
-    B("report", "信息有误？反馈一下", "link") +
+    B("contributeHere", I("hand-heart") + "补充或纠正此设施信息", "community-secondary") +
     B("expand", "展开面板", "link foot") +
     '<div role="status" id="notice"></div></div>';
   D.className = "";
@@ -853,6 +867,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !Z.open && !D.open && stack.length) back();
 });
 document.addEventListener("submit", (e) => {
+  if(e.target.id === "contributionForm" || e.target.id === "trackForm") return;
   e.preventDefault();
   let text = $("#msg").value.trim();
   if (!text) return notify("请填写具体说明");
@@ -896,6 +911,7 @@ document.addEventListener("click", (e) => {
     i = +x,
     k = s.k,
     oldY = scrollY;
+  if (a.startsWith("cc") || a === "contributeHere") return communityAction(a,x);
   switch (a) {
     case "to":
       if (x === s.p) {
@@ -1038,6 +1054,7 @@ document.addEventListener("click", (e) => {
           recent: [],
           past: [],
           notes: [],
+          contributions: [],
         });
       } else db[x] = [];
       s.manage = false;
@@ -1077,6 +1094,119 @@ if (history.state?.gd) {
   ({ s, stack } = history.state);
 }
 if (db.voice === undefined) db.voice = true;
+if (!Array.isArray(db.contributions)) db.contributions = [];
+const ccTypes = ["新增设施","信息纠错","补充照片"];
+const ccIcons = ["plus-circle","file-pen-line","camera"];
+let ccDraft = null, ccReceipt = null, ccResult = null, ccPhotos = [];
+const ccDemo = {id:"GD-DEMO-01",secret:"GONGDA2026",status:"需补充",type:"信息纠错",place:"砺志楼 B 栋 · E01 入口",description:"入口通行情况需要进一步核实。",date:"示例记录",reason:"请补充入口与周边环境的清晰照片。",photos:[]};
+function communityEntry(){
+  return '<div class="cc-entry"><div class="cc-entry-icon">'+I("hand-heart")+'</div><div><h2>一起共建无障碍校园</h2><p>发现新设施，补充照片或纠正信息。</p></div>'+B("to:community","进入共建","cc-green")+'</div>';
+}
+function communityView(){
+  return '<div class="cc-banner"><div class="cc-eyebrow">'+I("map-pin")+' 重庆师范大学 · 大学城校区</div><h2>让校园信息<br>由我们一起完善。</h2><p>每一条经过核实的信息，都能帮助下一位出发的人。</p>'+B("ccStart",I("plus")+" 我要共建","cc-white")+'</div>'+
+  '<div class="cc-notice">'+I("info")+'<span>交互体验版 · 提交仅保存于当前浏览器，不会发送给审核团队。</span></div>'+
+  H("校园共建进展","<small>仅统计已审核记录 · 演示</small>")+
+  '<div class="cc-stats"><div><b>0</b><span>已采纳贡献</span></div><div><b>0</b><span>新增设施</span></div><div><b>0</b><span>信息更新</span></div></div>'+
+  H("我的共建")+
+  P(row("to:track","search","查询提交进度","编号 + 凭证")+row("ccStart","square-pen","匿名提交信息") )+
+  (db.contributions.length?H("本机提交记录")+P(db.contributions.map(r=>row("ccLocal:"+r.id,"clipboard-list",esc(r.type)+" · "+esc(r.place),esc(r.status))).join("")):"")+
+  H("共建须知")+P('<article><b>无需注册，保护隐私</b><p>请仅提交与校园公共通行有关的信息。正式版将由项目团队审核后更新资料。</p></article><article><b>留好查询凭证</b><p>提交后可凭编号和查询凭证查询进度。请勿公开分享查询凭证。</p></article>');
+}
+function ccInit(k="",facility="",floor=""){
+  ccDraft={type:facility?"信息纠错":"新增设施",k:String(k),facility,floor:String(floor||""),kind:"坡道",location:"",description:"",date:new Date().toISOString().slice(0,10),edit:null};
+  ccPhotos=[];
+}
+function ccOptions(items,selected){return items.map(([v,t])=>'<option value="'+esc(v)+'" '+(String(selected)===String(v)?"selected":"")+'>'+esc(t)+'</option>').join("");}
+function ccFields(){
+ let d=ccDraft, k=d.k, relevant=d.type!=="新增设施";
+ let facs=all.filter(o=>k!==""&&k!=="other"&&o.k===+k&&!["分栋","楼层"].includes(o.type));
+ return (relevant?'<label>关联设施<select id="ccFacility">'+ccOptions([["","请选择（或选择未找到）"],...facs.map(o=>[o.key,o.label]),["other","未找到对应设施"]],d.facility)+'</select></label>':'<label>设施类别<select id="ccKind">'+ccOptions(["坡道","电梯","入口","卫生间","通道","其他"].map(t=>[t,t]),d.kind)+'</select></label>')+
+ '<label>所在楼层<select id="ccFloor">'+ccOptions([["","暂不确定 / 室外"],...range(k!==""&&k!=="other"?levels[+k]:6).map(n=>[n+1,(n+1)+"F"])],d.floor)+'</select></label>';
+}
+function contributionView(){
+ if(!ccDraft) ccInit(s.k??"",s.facility??"",s.floor??"");
+ let d=ccDraft;
+ return '<div class="cc-form-shell"><div class="cc-notice">'+I("shield-check")+'<span>匿名提交 · 体验数据仅保存本机</span></div><form id="contributionForm">'+
+ H("选择共建类型")+'<div class="cc-types">'+ccTypes.map((t,i)=>'<label class="cc-type"><input type="radio" name="ccType" value="'+t+'" '+(t===d.type?"checked":"")+'><span>'+I(ccIcons[i])+'<b>'+t+'</b></span></label>').join("")+'</div>'+
+ P('<div class="cc-form-section">'+H("地点与设施")+'<label>校区<input value="重庆师范大学 · 大学城校区" readonly></label><label>楼栋 <span class="cc-required">*</span><select id="ccBuilding" required>'+ccOptions([["","请选择楼栋"],...names.map((n,i)=>[i,n]),["other","其他校内地点"]],d.k)+'</select></label><div id="ccFields">'+ccFields()+'</div><label>具体位置 <span class="cc-required">*</span><input id="ccLocation" required maxlength="100" value="'+esc(d.location)+'" placeholder="如：一楼东侧入口旁"></label></div>')+
+ P('<div class="cc-form-section">'+H("现场信息")+'<label>情况说明 <span class="cc-required">*</span><textarea id="ccDescription" maxlength="500" required placeholder="描述设施情况、需要纠正的内容或照片说明">'+esc(d.description)+'</textarea></label><label>观察日期<input type="date" id="ccDate" required value="'+esc(d.date)+'" max="'+new Date().toISOString().slice(0,10)+'"></label><label>现场照片 '+(d.type==="补充照片"?"（必填）":"（选填）")+'</label><div id="ccPhotos">'+ccPhotoMarkup()+'</div><label class="cc-picker">'+I("camera")+' 添加照片 <small>最多 3 张</small><input id="ccFile" type="file" accept="image/*" multiple></label><p class="note">请避免拍入人脸、学号、车牌及其他个人信息。</p></div>')+
+ '<label class="cc-consent"><input id="ccConsent" type="checkbox" required> 我确认信息来自现场观察，照片不含他人隐私，并了解正式版须经团队审核。</label><button class="primary cc-submit" type="submit">'+(d.edit?"重新提交":"提交共建信息")+'</button></form></div>';
+}
+function ccPhotoMarkup(){return '<div class="cc-photos">'+ccPhotos.map((p,i)=>'<div><img src="'+p+'" alt="现场照片 '+(i+1)+'">'+B("ccRemove:"+i,I("x"),"cc-photo-remove","删除照片 "+(i+1))+'</div>').join("")+'</div>';}
+function ccRead(){
+ if(!$("#ccBuilding")) return;
+ Object.assign(ccDraft,{k:$("#ccBuilding").value,facility:$("#ccFacility")?.value||"",kind:$("#ccKind")?.value||ccDraft.kind,floor:$("#ccFloor").value,location:$("#ccLocation").value,description:$("#ccDescription").value,date:$("#ccDate").value});
+}
+function ccRandom(n){return Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();}
+async function ccHash(x){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(x))),v=>v.toString(16).padStart(2,"0")).join("");}
+function receiptView(){
+ let r=ccReceipt;if(!r)return E("该凭证已离开当前会话。请使用之前保存的编号和凭证查询。")+B("to:track","查询提交","primary");
+ return '<div class="cc-receipt"><div class="cc-success">'+I("check")+'</div><h2>体验提交成功</h2><p>当前状态：待审核 · 仅为本机模拟</p></div>'+
+ P('<div class="cc-form-section"><label>提交编号<input readonly value="'+esc(r.id)+'"></label><label>查询凭证<input readonly value="'+esc(r.secret)+'"></label><p class="note">请复制或截图保存。关闭此页后不会再次显示凭证。</p>'+B("ccCopy",I("copy")+" 复制编号与凭证","primary")+'</div>')+
+ B("ccTrackReceipt","查看本次进度","community-secondary")+B("ccHome","返回共建中心","link foot");
+}
+function trackView(){
+ return '<div class="cc-notice">'+I("lock-keyhole")+'<span>凭提交编号与查询凭证查询，无需注册。</span></div>'+P('<form id="trackForm"><label>提交编号<input id="ccQueryID" required placeholder="GD-XXXXXXXX"></label><label>查询凭证<input id="ccQuerySecret" required autocomplete="off" placeholder="提交时获得的凭证"></label><p id="ccTrackError" class="cc-error" role="status"></p><button class="primary">查询进度</button></form>')+H("体验示例")+P('<article><b>需要补充信息的示例记录</b><p>点击下方自动填写测试凭证，体验审核反馈与重新提交。</p>'+B("ccDemoFill","使用示例凭证","link")+'</article>');
+}
+function progressView(){
+ let r=ccResult;if(!r)return E("请先查询提交进度。")+B("to:track","查询进度","primary");
+ r=db.contributions.find(x=>x.id===r.id)||r;
+ return '<div class="cc-progress"><span class="cc-status">'+I(r.status==="已撤回"?"circle-x":r.status==="需补充"?"alert-circle":"clock")+' '+esc(r.status)+'</span><h2>'+esc(r.type)+'</h2><p>'+esc(r.place)+'</p><small>'+esc(r.id)+' · '+esc(r.date)+'</small></div>'+
+ P('<article><b>提交内容</b><p>'+esc(r.description)+'</p>'+(r.photos?.length?'<div class="cc-photos">'+r.photos.map(p=>'<div><img src="'+p+'" alt="提交照片"></div>').join("")+'</div>':"")+'</article>')+
+ H("审核进度")+P('<div class="cc-timeline"><div><i></i><b>提交成功</b><small>记录已保存</small></div><div><i></i><b>'+esc(r.status)+'</b><small>'+esc(r.reason|| (r.status==="已撤回"?"该体验记录已撤回。":"体验版尚未接入审核后台。"))+'</small></div></div>')+
+ (r.status==="需补充"?B("ccEdit","补充信息并重新提交","primary cc-submit"):"")+
+ (["待审核","需补充"].includes(r.status)&&r.id!==ccDemo.id?B("ccWithdraw","撤回提交","community-secondary"):"")+
+ B("ccHome","返回共建中心","link foot");
+}
+async function communityAction(a,x){
+ switch(a){
+ case "ccStart":ccInit();return go("contribute");
+ case "contributeHere":{let o=D.open?catalog[sheetKey]:null;D.close();ccInit(o?.k??s.k??"",o?.key||"",o?.floor|| (s.tab?s.f:""));return go("contribute");}
+ case "ccRemove":ccPhotos.splice(+x,1);$("#ccPhotos").innerHTML=ccPhotoMarkup();lucide.createIcons();return;
+ case "ccCopy":if(!ccReceipt)return;try{await navigator.clipboard.writeText("提交编号："+ccReceipt.id+"\n查询凭证："+ccReceipt.secret);notify("已复制，请妥善保存");}catch{notify("无法自动复制，请长按凭证手动复制");}return;
+ case "ccTrackReceipt":ccResult=db.contributions.find(r=>r.id===ccReceipt?.id);ccReceipt=null;return go("progress");
+ case "ccHome":ccReceipt=null;return go("community");
+ case "ccDemoFill":$("#ccQueryID").value=ccDemo.id;$("#ccQuerySecret").value=ccDemo.secret;return;
+ case "ccLocal":go("track");$("#ccQueryID").value=x;return;
+ case "ccWithdraw":if(!confirm("确定撤回这条体验提交？"))return;ccResult.status="已撤回";ccResult.reason="由提交者撤回。";save();render();return;
+ case "ccEdit":{let r=ccResult;ccInit(r.k??1,r.facility||"e1-0",r.floor||"");Object.assign(ccDraft,{type:r.type,description:r.description,location:r.location||"E01 入口旁",edit:r.id});ccPhotos=[...(r.photos||[])];return go("contribute");}
+ }
+}
+document.addEventListener("change",async e=>{
+ if(!$("#contributionForm"))return;
+ if(e.target.name==="ccType"||e.target.id==="ccBuilding"){
+  let old=ccDraft.k;ccRead();if(e.target.name==="ccType"){ccDraft.type=e.target.value;ccDraft.facility="";}else if(old!==ccDraft.k){ccDraft.facility="";ccDraft.floor="";}
+  let checked=$("#ccConsent").checked;M.innerHTML=M.innerHTML.split('<div class="cc-form-shell">')[0]+contributionView();$("#ccConsent").checked=checked;lucide.createIcons();return;
+ }
+ if(e.target.id==="ccFile"){
+  let files=[...e.target.files];e.target.value="";
+  for(let f of files){if(ccPhotos.length>=3)break;if(!f.type.startsWith("image/")||f.size>12*1024*1024){notify("请选择 12 MB 以内的图片");continue;}
+  try{let bitmap=await createImageBitmap(f);let c=document.createElement("canvas");let ratio=Math.min(1,900/Math.max(bitmap.width,bitmap.height));c.width=Math.max(1,Math.round(bitmap.width*ratio));c.height=Math.max(1,Math.round(bitmap.height*ratio));c.getContext("2d").drawImage(bitmap,0,0,c.width,c.height);bitmap.close();ccPhotos.push(c.toDataURL("image/jpeg",.72));}catch{notify("图片无法读取，请选择 JPG、PNG 或 WebP");}}
+  if($("#ccPhotos")){$("#ccPhotos").innerHTML=ccPhotoMarkup();lucide.createIcons();}
+ }
+});
+document.addEventListener("submit",async e=>{
+ if(e.target.id==="contributionForm"){
+  e.preventDefault();ccRead();let d=ccDraft;
+  if(!d.location.trim()||!d.description.trim())return notify("请填写具体位置与情况说明");
+  if(d.type!=="新增设施"&&!d.facility)return notify("请选择关联设施");
+  if(d.type==="补充照片"&&!ccPhotos.length)return notify("请先添加现场照片");
+  let btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
+  try{
+   let prior=db.contributions.find(r=>r.id===d.edit);let id=prior?.id||"GD-"+ccRandom(4);let secret=ccRandom(12);
+   let r={id,hash:await ccHash(secret),status:"待审核",type:d.type,k:d.k,kind:d.kind,facility:d.facility,floor:d.floor,location:d.location.trim(),place:(names[+d.k]||"其他校内地点")+(d.floor?" · "+d.floor+"F":"")+" · "+(catalog[d.facility]?.label||d.location.trim()),description:d.description.trim(),date:d.date,photos:[...ccPhotos]};
+   let old=db.contributions;db.contributions=[r,...old.filter(x=>x.id!==r.id)];if(!save()){db.contributions=old;notify("本机空间不足，请减少照片数量后再试");return;}
+   ccReceipt={id,secret};ccDraft=null;ccPhotos=[];go("receipt");
+  }catch{notify("提交失败，请重试");}finally{btn.disabled=false;}
+ }
+ if(e.target.id==="trackForm"){
+  e.preventDefault();let id=$("#ccQueryID").value.trim().toUpperCase(),secret=$("#ccQuerySecret").value.trim().toUpperCase();
+  let r=id===ccDemo.id&&secret===ccDemo.secret?{...ccDemo}:db.contributions.find(x=>x.id===id);
+  if(r&&(id===ccDemo.id?secret===ccDemo.secret:r.hash===await ccHash(secret))){ccResult=r;go("progress");}
+  else $("#ccTrackError").textContent="编号或凭证不正确，请核对后重试。体验版仅查询本机记录。";
+ }
+});
+
 sync();
 render();
 function pin() {
